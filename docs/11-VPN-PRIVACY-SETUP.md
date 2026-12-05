@@ -121,8 +121,11 @@ Android permette una sola VPN attiva alla volta. Non si possono usare Mullvad e 
 |---|---|
 | Jellyfin | `https://<tailscale-hostname>:8096` |
 | Komga | `https://<tailscale-hostname>:25600` |
+| Komga (solo KOReader sul Kobo) | `http://<tailscale-hostname>:25601` |
 | Grafana | `https://<tailscale-hostname>:3000` |
 | AIO Admin | `https://<tailscale-hostname>:8443` |
+
+Il Kobo ha bisogno della porta HTTP 25601: vedi [Kobo + KOReader + Komga](14-KOBO-KOREADER-KOMGA.md).
 
 ---
 

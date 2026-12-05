@@ -200,7 +200,7 @@ nextcloud-oci-terraform/
 |   +-- ssh-connect.sh            # Quick SSH connection
 |   +-- README.md                 # Scripts reference
 |
-+-- docs/                         # Comprehensive guides (14 documents)
++-- docs/                         # Comprehensive guides (15 documents)
 |   +-- 01-INITIAL-SETUP.md      # SSH and first connection
 |   +-- 02-SYSTEM-SETUP.md       # System configuration
 |   +-- 03-DOCKER-SETUP.md       # Docker installation
@@ -215,6 +215,7 @@ nextcloud-oci-terraform/
 |   +-- 11-VPN-PRIVACY-SETUP.md  # VPN and privacy configuration
 |   +-- 12-BORG-CHEATSHEET.md    # Borg command reference
 |   +-- 13-AIO-UPDATE-TROUBLESHOOTING.md  # AIO updates and outage diagnosis
+|   +-- 14-KOBO-KOREADER-KOMGA.md  # Kobo/KOReader reading Komga via Tailscale
 |
 +-- .github/workflows/           # CI/CD pipelines
 |   +-- ci.yml                   # Main CI (PR + push validation)
@@ -290,14 +291,23 @@ sudo tailscale serve --bg --https 8443  https+insecure://localhost:8080  # AIO A
 sudo tailscale serve --bg --https 25600 http://localhost:25600           # Komga
 sudo tailscale serve --bg --https 8096  http://localhost:8096            # Jellyfin
 sudo tailscale serve --bg --https 3000  http://localhost:3000            # Grafana
+
+# Komga over plain HTTP, tailnet only, for KOReader on the Kobo:
+# Tailscale runs in userspace there and HTTPS fails through its HTTP proxy
+sudo tailscale serve --bg --http=25601 http://localhost:25600
 ```
 
 Access from any device on your Tailscale network:
 
 - **AIO Admin:** `https://your-tailscale-hostname:8443`
 - **Komga:** `https://your-tailscale-hostname:25600`
+- **Komga (KOReader only):** `http://your-tailscale-hostname:25601`
 - **Jellyfin:** `https://your-tailscale-hostname:8096`
 - **Grafana:** `https://your-tailscale-hostname:3000`
+
+The 25601 rule lives in Tailscale's own config, not in this repo: rebuild the server
+and it must be added again. See [`docs/14-KOBO-KOREADER-KOMGA.md`](docs/14-KOBO-KOREADER-KOMGA.md)
+for the full Kobo setup.
 
 ## Monitoring
 
@@ -381,6 +391,7 @@ Typical consumption on OCI Always Free tier (single-user setup):
 | [`11-VPN-PRIVACY-SETUP.md`](docs/11-VPN-PRIVACY-SETUP.md) | VPN and privacy configuration |
 | [`12-BORG-CHEATSHEET.md`](docs/12-BORG-CHEATSHEET.md) | Borg backup command reference |
 | [`13-AIO-UPDATE-TROUBLESHOOTING.md`](docs/13-AIO-UPDATE-TROUBLESHOOTING.md) | AIO update model and outage diagnosis |
+| [`14-KOBO-KOREADER-KOMGA.md`](docs/14-KOBO-KOREADER-KOMGA.md) | Kobo/KOReader reading Komga via Tailscale, with progress sync |
 | [`terraform/README.md`](terraform/README.md) | Terraform deployment guide |
 | [`scripts/README.md`](scripts/README.md) | Scripts reference |
 | [`ROADMAP.md`](ROADMAP.md) | Project roadmap and progress |
