@@ -92,6 +92,8 @@ services:
   # After docker compose up, run:
   #   sudo tailscale serve --bg --https 25600 http://localhost:25600
   #   sudo tailscale serve --bg --https 8096 http://localhost:8096
+  # Komga over plain HTTP for KOReader on the Kobo (see docs/14-KOBO-KOREADER-KOMGA.md):
+  #   sudo tailscale serve --bg --http=25601 http://localhost:25600
 
   komga:
     image: gotson/komga:latest
