@@ -143,6 +143,18 @@ Uso:
 - Download in blocco: selezione multipla, *Select unread* o *Next N unread…*.
 - Un download interrotto riparte da zero, e l'annullamento ferma il download solo alla
   fine del volume in corso: per i download lunghi tieni il Kobo in carica.
+- Toccare un capitolo nel plugin lo **seleziona** per il download, non lo apre: i
+  capitoli si aprono dal file browser di KOReader.
+- Il segno ⤓ guarda solo il nome: compare se il file si trova esattamente dove il
+  plugin l'avrebbe salvato, cioè `Komga/<titolo serie>/<NNNN>.cbz` con il template
+  predefinito `{number}`. Il template deve contenere `{number}`, che è sempre a quattro
+  cifre (`0012`), quindi nessun template produce nomi come `Capitolo 12.cbz`.
+
+Il download passa da Tailscale in userspace sul processore del Kobo ed è lento. Per
+molti volumi è più veloce scaricare la serie dal web di Komga, estrarre lo zip sul PC e
+copiare i file via USB in `Komga/<Serie>/` (uscendo prima da KOReader, vedi
+[Regole](#regole)). I file restano identici a quelli di Komga, quindi il sync funziona;
+con nomi diversi da `NNNN.cbz` il plugin non mostra ⤓, ma lo stato ✔ / … sì.
 
 ### 4. Catalogo OPDS (non configurato)
 
@@ -156,6 +168,59 @@ servisse di nuovo:
 - Lascia **spenta** la sincronizzazione del catalogo, o scaricherebbe tutta la libreria.
 - Non usarlo insieme al plugin per gli stessi volumi: salverebbe copie con nomi diversi,
   che il plugin non riconosce come già scaricate.
+
+### 5. Patch per *Apri file successivo* (temporanea)
+
+KOReader fino alla 2026.07.x ha un difetto
+([koreader#16117](https://github.com/koreader/koreader/issues/16117)): se a fine
+capitolo accetti *Apri file successivo*, il nuovo capitolo può ricevere l'hash
+dell'ultimo libro aperto dal file browser invece del proprio. KOReader salva quell'hash
+nel sidecar del capitolo (`<capitolo>.sdr/metadata.cbz.lua`, campo
+`partial_md5_checksum`) e lo riusa a ogni apertura: da lì in poi il Progress sync
+scrive e legge la posizione di **un altro capitolo**. Senza la patch bisognerebbe
+tornare ogni volta al file browser per aprire il capitolo seguente.
+
+La correzione ([koreader#16120](https://github.com/koreader/koreader/pull/16120)) è
+nel codice di KOReader dal 4 ottobre 2026, ma a dicembre 2026 non è ancora in una
+versione stabile. Fino ad allora serve una *user patch* che fa la stessa cosa.
+
+Installazione, con KOReader chiuso e il Kobo collegato al PC (vedi [Regole](#regole)):
+
+1. Crea la cartella `.adds/koreader/patches/` se non c'è.
+2. Crea dentro il file `2-fix-md5-next-file.lua` con questo contenuto:
+
+   ```lua
+   -- Backport di koreader/koreader#16120 (corregge #16117).
+   -- "Apri file successivo" a fine documento poteva assegnare al nuovo libro
+   -- il partial_md5_checksum del libro aperto prima dal file browser,
+   -- rompendo Progress sync (Komga) e Statistiche.
+   -- Da cancellare quando KOReader sara' aggiornato a una versione
+   -- successiva al 2026-10-04 che contiene la correzione.
+   local ReaderUI = require("apps/reader/readerui")
+   local orig_init = ReaderUI.init
+   ReaderUI.init = function(self, ...)
+       local ret = orig_init(self, ...)
+       -- showReader() aperto dal file browser salva questi valori sulla classe
+       -- ReaderUI; init() azzera solo la copia dell'istanza. Li azzeriamo qui,
+       -- cosi' il libro successivo ricalcola il proprio hash.
+       ReaderUI.md5_checksum = nil
+       ReaderUI.arc_settings_data = nil
+       return ret
+   end
+   ```
+
+3. Scollega il Kobo e apri KOReader: le patch si caricano all'avvio.
+
+La patch non ripara i capitoli già colpiti, che tengono l'hash sbagliato nel sidecar.
+Per ciascuno, con KOReader chiuso e il Kobo collegato al PC, cancella la cartella
+`<capitolo>.sdr` accanto al file: perdi solo i dati locali di quel capitolo (posizione,
+evidenziazioni) e alla prossima apertura KOReader ricalcola l'hash. Su Komga controlla
+anche il capitolo che ha ricevuto i progressi per errore, e correggilo dal web.
+
+> **Da rimuovere.** Quando aggiorni KOReader a una versione stabile uscita dopo il
+> 4 ottobre 2026, controlla nelle note di rilascio che contenga #16120 e cancella
+> `.adds/koreader/patches/2-fix-md5-next-file.lua`. Lasciata lì non fa danni, ma non
+> serve più.
 
 ---
 
@@ -174,8 +239,12 @@ apri: per vedere lo stato usa il plugin Komga.
 ## Regole
 
 - **I file non vanno modificati.** Il metodo *Binario* riconosce il volume dall'hash
-  del file: il file sul Kobo deve essere identico a quello in Komga. Scaricalo dal
-  plugin, dall'OPDS o dal web di Komga, e non rinominarlo né convertirlo (niente KCC).
+  del contenuto: il file sul Kobo deve essere identico a quello in Komga. Scaricalo dal
+  plugin, dall'OPDS o dal web di Komga e non convertirlo (niente KCC). Il nome invece
+  non conta per il sync: rinominarlo toglie solo il segno ⤓ nel plugin.
+- **Esci da KOReader prima di collegare il Kobo al PC.** Collegarlo con KOReader aperto
+  l'ha fatto crashare (`ljsqlite3[cantopen] unable to open database file`) con lo
+  schermo bloccato. Esci da KOReader, torna a Nickel, poi collega il cavo.
 - **Un libro, un sistema.** I romanzi restano su BookFusion, i manga su Komga: nessun
   libro in entrambi, per non avere due sync che si contendono la posizione.
 
@@ -199,3 +268,6 @@ apri: per vedere lo stato usa il plugin Komga.
 | `502` anche con l'URL giusto | Tailscale sul Kobo scollegato | riconnetti; da PC verifica con `curl` che il server dia `401` |
 | Il sync non trova il volume | file modificato, hash non calcolato, metodo non *Binario* | riscarica il file, lancia *Analyze* in Komga, controlla il metodo |
 | Sync fallito da un giorno all'altro | regola `25601` sparita | sul server: `sudo tailscale serve status` |
+| Un capitolo prende la posizione di un altro | hash sbagliato nel sidecar, difetto di *Apri file successivo* | installa la [patch](#5-patch-per-apri-file-successivo-temporanea), cancella il `.sdr` di quel capitolo |
+| Progressi letti offline mai arrivati su Komga | KOReader li invia appena torna il Wi-Fi, quando Tailscale non è ancora connesso, e l'errore non si vede | con Tailscale connesso: *Progress sync* → *Trasferisci ora i progressi da questo dispositivo* |
+| Crash e schermo bloccato collegando l'USB | KOReader era aperto | tieni premuto il tasto di accensione 15-20 secondi, riaccendi; la prossima volta esci prima da KOReader |
